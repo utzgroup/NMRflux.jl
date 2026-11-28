@@ -57,7 +57,7 @@ Functors carry their parameters and any pre-computed state (e.g. FFTW plans) as 
 fields. Individual processors are assembled into pipelines with `Chain`:
 
 ```julia
-pipeline = Chain(ZeroFill([N]), Apodize([0.5]), FourierTransformPlan([N], [1]), PhaseCorrect(ph0, ph1, 1))
+pipeline = Chain(ZeroFill(SI=2^16), Apodize(R=0.5π), FourierTransform(), PhaseCorrect(ph0=ph0, ph1=ph1))
 spectrum = pipeline(fid)
 ```
 
@@ -113,6 +113,7 @@ using NMRflux
 
 ```julia
 using NMRflux, NMRflux.Examples
+using Plots
 
 # Bundled example dataset
 d = NMRflux.Examples.Data["HCC cell culture media spectra"]
@@ -120,34 +121,54 @@ d = NMRflux.Examples.Data["HCC cell culture media spectra"]
 # High-level loader: returns acquisition parameters and a SpectData FID
 params, fid = NMRflux.load(joinpath(d["path"], "10"), :Bruker)
 
-t = fid.coord[1]        # time axis in seconds
-y = real.(fid.dat)      # real part of the FID
+plot(fid; xlabel = "time / s", ylabel = "signal (a.u.)")
 ```
 
 ### Process a 1D spectrum
 
+A minimal pipeline — zero filling to 64k points, Fourier transformation, and
+automatic phase correction:
+
 ```julia
-using Plots
-
-N = max(length(fid.dat), 2^16)
-
 pipeline = Chain(
-    ZeroFill([N]),
-    Apodize([0.5]),
-    FourierTransformPlan([N], [1]; fftshift = true),
-    PhaseCorrect(0.0, 0.0, 1),
-    NMRflux.MedianBaselineCorrect(dim=1, wdw = 256)
+    ZeroFill(SI=2^16),
+    FourierTransform(),
+    AutoPhaseCorrectChen()
 )
 
 spectrum = pipeline(fid)
 
-plot(spectrum.coord[1], real.(spectrum.dat),
-     xaxis = :flip, xlabel = "frequency / Hz", ylabel = "signal (a.u.)")
+plot(spectrum; xaxis = :flip, xlabel = "frequency / Hz")
+```
+
+In practice, further steps are usually added: apodization, a digital filter to remove
+the solvent artefact, baseline correction, and conversion of the frequency axis to ppm:
+
+```julia
+dt = step(fid.coord[1])
+
+pipeline = Chain(
+    ZeroFill(SI=2^16),
+    Apodize(R=0.5π),
+    DigitalFilter(BandReject(-0.0025, 0.005, 1024)),  # remove solvent artefact
+    FourierTransform(),
+    PhaseCorrect(ph0=0.0, ph1=2π*1024*dt),             # phase correction
+    AutoPhaseCorrectChen(),                            # automatic phase refinement
+    MedianBaselineCorrect(wdw=2048),
+    CoordMap(f -> f/700.0 + 4.83)                      # frequency axis to ppm
+)
+
+spectrum = pipeline(fid)
+integral = spectrum |> Integral(dim=1)
+
+plot(spectrum; xaxis = :flip, xlims = [-0.5, 9.0], label = "Spectrum",
+     xlabel = "chemical shift / ppm")
+plot!(integral * 20; label = "Integral")
 ```
 
 Each processor in the chain updates both the data array and the coordinate axes, so
-`spectrum.coord[1]` automatically holds the correctly scaled frequency axis after the
-Fourier transform.
+`spectrum.coord[1]` automatically holds the correctly scaled frequency (or ppm) axis
+after the Fourier transform. The phase values above are specific to this dataset.
 
 For a JEOL `.jdf` file the workflow is identical — only the load call changes:
 
@@ -179,8 +200,9 @@ ML denoising pipeline, is available in `docs/src/`.
 **Classical processing pipeline**
 - `ZeroFill` — pads the FID to a target length and extends the time axis consistently.
 - `Apodize` — applies exponential line broadening along selected dimensions.
-- `FourierTransformPlan` — FFTW-backed FFT with optional fftshift; updates frequency axes
-  automatically.
+- `FourierTransform` — FFTW-backed FFT; updates frequency axes automatically.
+- `DigitalFilter` — time-domain digital filtering (e.g. `BandReject` for solvent suppression).
+- `CoordMap` — maps a coordinate axis through an arbitrary function (e.g. Hz → ppm).
 - `PhaseCorrect` — zero- and first-order phase correction.
 - `AutoPhaseCorrectChen` — automatic phase correction by entropy minimisation
   (Chen et al., *J. Magn. Reson.* 2002).

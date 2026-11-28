@@ -72,9 +72,6 @@ makedocs(
             "API" => "Reference.md",
         ],
 
-        "Machine learning demonstrator" => [
-            "RINSE" => "RINSE.md",
-        ],
         "Release Notes" => "ReleaseNotes.md",
     ],
 
@@ -85,8 +82,8 @@ makedocs(
 # ------------------------------------------------------------------------------
 # Deploy docs needed when pushing to GitHub Pages
 # Uncomment when GitHub CI is set up:
-# deploydocs(
-#     repo   = "https://github.com/utzgroup/NMRflux.jl.git",
-#     target = "build",
-# )
+deploydocs(
+    repo   = "https://github.com/utzgroup/NMRflux.jl.git",
+    target = "build",
+)
 # ------------------------------------------------------------------------------
