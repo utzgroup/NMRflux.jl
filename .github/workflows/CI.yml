@@ -23,8 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         version:
-          - '1.10'
-          - '1.6'
+          - '1.10'  # LTS, and the lower bound in Project.toml [compat]
+          - '1'     # latest stable release
           - 'pre'
         os:
           - ubuntu-latest

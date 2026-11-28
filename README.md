@@ -96,7 +96,7 @@ datasets (Bruker and JEOL) that are available immediately after installation.
 
 ### Installation
 
-NMRflux.jl requires Julia 1.6 or later. Install from GitHub:
+NMRflux.jl requires Julia 1.10 or later. Install from GitHub:
 
 ```julia
 import Pkg
