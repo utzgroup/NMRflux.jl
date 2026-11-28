@@ -39,3 +39,23 @@ jobs:
       - uses: julia-actions/cache@v2
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: write   # julia-actions/cache
+      contents: write  # push to gh-pages
+      statuses: write  # Documenter commit status
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'   # docs/Project.toml uses [sources], which needs Julia >= 1.11
+      - uses: julia-actions/cache@v2
+      - name: Build and deploy documentation
+        run: julia --color=yes docs/make.jl   # make.jl activates and instantiates docs/
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}
+          GKSwstype: "100"

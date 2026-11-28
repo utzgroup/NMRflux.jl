@@ -38,8 +38,9 @@ makedocs(
     modules = [NMRflux],
 
     format = Documenter.HTML(
-        prettyurls   = false,   # set to true later for GitHub Pages
+        prettyurls   = get(ENV, "CI", nothing) == "true",   # pretty URLs on GitHub Pages, plain file links locally
         collapselevel = 2,
+        edit_link    = "main",
         #assets       = String[],        # Documenter default but uses only half a page
         assets = ["custom.css"],
     ),
@@ -80,10 +81,12 @@ makedocs(
 )
 
 # ------------------------------------------------------------------------------
-# Deploy docs needed when pushing to GitHub Pages
-# Uncomment when GitHub CI is set up:
+# Deploy to the gh-pages branch. This only does anything when run from GitHub
+# Actions (the `docs` job in .github/workflows/CI.yml, authenticated through the
+# DOCUMENTER_KEY secret); run locally it just prints a "skipping deployment" note.
 deploydocs(
-    repo   = "https://github.com/utzgroup/NMRflux.jl.git",
-    target = "build",
+    repo      = "github.com/utzgroup/NMRflux.jl.git",
+    devbranch = "main",
+    push_preview = false,
 )
 # ------------------------------------------------------------------------------
